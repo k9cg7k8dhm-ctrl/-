@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>บันชีราบรับ-รายจ่าย Rick Ert</title>
+<style>
+:root{
+  --bg:#f4f6fb; --card:#fff;
+  --primary:#2b6ef6; --success:#28a745;
+  --danger:#e24b4b; --info:#6f42c1; --muted:#6b7b8f;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Inter,sans-serif;}
+body{background:var(--bg);padding:16px;color:#0b2545;}
+.wrap{max-width:1000px;margin:0 auto;}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+header h1{font-size:22px;font-weight:600;}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.btn{padding:8px 14px;border:none;border-radius:8px;cursor:pointer;font-weight:500;font-size:14px;}
+.btn.primary{background:var(--primary);color:#fff;}
+.btn.success{background:var(--success);color:#fff;}
+.btn.ghost{background:#fff;color:var(--primary);border:1px solid var(--primary);}
+.btn.danger{background:var(--danger);color:#fff;}
+.btn.info{background:var(--info);color:#fff;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;}
+.card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 4px 12px rgba(0,0,0,0.08);}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.card-title{font-weight:600;font-size:16px;}
+.card-content{font-size:14px;color:#263a57;margin-bottom:8px;}
+.card-actions{display:flex;gap:6px;flex-wrap:wrap;}
+input,select{padding:6px;border-radius:6px;border:1px solid #ccc;width:100%;margin-bottom:8px;}
+#panel,#historyPanel{position:fixed;top:0;right:-360px;width:360px;height:100%;background:#fff;box-shadow:-6px 0 16px rgba(0,0,0,0.1);padding:16px;transition:right 0.3s;overflow:auto;z-index:100;}
+#panel.active,#historyPanel.active{right:0;}
+#panel h3,#historyPanel h3{margin-bottom:12px;}
+.hidden{display:none;}
+table{width:100%;border-collapse:collapse;margin-top:12px;}
+th,td{border-bottom:1px solid #eee;padding:6px;text-align:left;font-size:13px;}
+.small{font-size:12px;color:var(--muted);}
+.menu{position:relative;}
+.menu-content{position:absolute;top:36px;right:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.1);border-radius:6px;padding:8px;display:none;flex-direction:column;gap:6px;}
+.menu-content button{width:160px;}
+.menu:hover .menu-content{display:flex;}
+.summary{margin-bottom:12px;padding:10px;background:#fff;border-radius:12px;box-shadow:0 3px 8px rgba(0,0,0,0.05);}
+.month-controls{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>สต็อกสินค้า&บันชีรายรับ-รายจ่ายร้าน Rick Ert</h1>
+  <div class="toolbar">
+    <button class="btn primary" id="btnAdd">+ เพิ่มสินค้า</button>
+    <button class="btn ghost" id="btnMonthly">สรุปยอดรายเดือน</button>
+    <div class="menu">
+      <button class="btn ghost">☰</button>
+      <div class="menu-content">
+        <button id="btnSaveAll">บันทึกข้อมูลทั้งหมด</button>
+        <button id="btnReset" class="danger">ล้างข้อมูลทั้งร้าน</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="summary">
+  <strong>จำนวนไอดีที่มีอยู่:</strong> <span id="totalQty">0</span> ไอดี |
+  <strong>ต้นทุนรวมที่อยู่ในร้าน:</strong> <span id="totalCost">0</span> ฿
+</div>
+
+<div id="mainView" class="grid"></div>
+
+<!-- Panel เพิ่ม/แก้ไขสินค้า -->
+<div id="panel">
+  <h3>เพิ่ม / แก้ไขสินค้า</h3>
+  <label>ชื่อสินค้า</label><input type="text" id="inputName">
+  <label>รายละเอียด</label><input type="text" id="inputDesc">
+  <label>จำนวน</label><input type="number" id="inputQty" min="0">
+  <label>ราคาซื้อ</label><input type="number" id="inputBuy" min="0">
+  <label>ราคาขาย</label><input type="number" id="inputSell" min="0">
+  <div style="margin-top:10px;display:flex;gap:6px;">
+    <button class="btn primary" id="panelSave">บันทึก</button>
+    <button class="btn ghost" id="panelCancel">ยกเลิก</button>
+  </div>
+</div>
+
+<!-- Panel ประวัติขาย -->
+<div id="historyPanel">
+  <h3>ประวัติขาย: <span id="histProdName"></span></h3>
+  <table>
+    <thead><tr><th>ราคาซื้อ</th><th>ราคาขาย</th><th>วันที่</th><th>จัดการ</th></tr></thead>
+    <tbody id="historyTable"></tbody>
+  </table>
+  <button class="btn ghost" id="histClose" style="margin-top:8px;">ปิด</button>
+</div>
+
+<!-- Panel สรุปยอดรายเดือน -->
+<div id="monthView" class="hidden card">
+  <div class="month-controls">
+    <button class="btn ghost" id="monthPrev">◀</button>
+    <span id="monthLabel"></span>
+    <button class="btn ghost" id="monthNext">▶</button>
+    <input type="month" id="monthSelect" style="margin-left:auto;">
+  </div>
+  <table>
+    <thead><tr><th>รายการ</th><th>ราคาซื้อ</th><th>ราคาขาย</th><th>วันที่</th></tr></thead>
+    <tbody id="monthTable"></tbody>
+  </table>
+  <div style="margin-top:8px;">
+    <strong>รายรับ:</strong> <span id="sumIncome">0</span> ฿ |
+    <strong>รายจ่าย:</strong> <span id="sumCost">0</span> ฿ |
+    <strong>กำไร:</strong> <span id="sumProfit">0</span> ฿ |
+    <strong>ต้นทุนที่ลงในร้าน:</strong> <span id="pendingCost">0</span> ฿
+  </div>
+  <button class="btn ghost" id="monthBack" style="margin-top:8px;">กลับหน้าหลัก</button>
+</div>
+
+<script>
+let state={products:[],sales:[]}; let editId=null; let currentMonth=new Date().toISOString().slice(0,7);
+
+// โหลด/บันทึก
+function saveState(){localStorage.setItem('storeData',JSON.stringify(state));}
+function loadState(){const d=localStorage.getItem('storeData'); if(d) state=JSON.parse(d);}
+
+// สรุปยอด
+function updateSummary(){
+  let totalQty=0,totalCost=0;
+  state.products.forEach(p=>{totalQty+=p.qty; totalCost+=p.qty*p.buy;});
+  document.getElementById('totalQty').textContent=totalQty;
+  document.getElementById('totalCost').textContent=totalCost;
+}
+
+// Render หน้า Main
+function render(){
+  updateSummary();
+  const main=document.getElementById('mainView'); main.innerHTML='';
+  state.products.forEach(p=>{
+    const c=document.createElement('div');c.className='card';
+    c.innerHTML=`
+      <div class="card-header"><span class="card-title">${p.name}</span> <span class="small">ID: ${p.id} | ${p.qty} ชิ้น</span></div>
+      <div class="card-content">ราคาซื้อ: ${p.buy} ฿<br>ราคาขาย: ${p.sell} ฿</div>
+      <div class="card-actions">
+        <button class="btn ghost" onclick="editProduct('${p.id}')">แก้ไข</button>
+        <button class="btn success" onclick="sellProduct('${p.id}')">ขาย</button>
+        <button class="btn info" onclick="showHistory('${p.id}')">ประวัติขาย</button>
+        <button class="btn danger" onclick="deleteProduct('${p.id}')">ลบ</button>
+      </div>`;
+    main.appendChild(c);
+  });
+}
+
+// เพิ่ม / แก้ไขสินค้า
+document.getElementById('btnAdd').addEventListener('click',()=>{
+  editId=null; document.getElementById('inputName').value=''; document.getElementById('inputDesc').value='';
+  document.getElementById('inputQty').value=1; document.getElementById('inputBuy').value=0; document.getElementById('inputSell').value=0;
+  document.getElementById('panel').classList.add('active');
+});
+document.getElementById('panelCancel').addEventListener('click',()=>{document.getElementById('panel').classList.remove('active'); editId=null;});
+document.getElementById('panelSave').addEventListener('click',()=>{
+  const name=document.getElementById('inputName').value.trim(); if(!name){alert('กรุณากรอกชื่อ'); return;}
+  const desc=document.getElementById('inputDesc').value.trim(); const qty=Number(document.getElementById('inputQty').value)||0;
+  const buy=Number(document.getElementById('inputBuy').value)||0; const sell=Number(document.getElementById('inputSell').value)||0;
+  if(editId){
+    const p=state.products.find(x=>x.id===editId); p.name=name; p.desc=desc; p.qty=qty; p.buy=buy; p.sell=sell;
+  } else {
+    state.products.push({id:'p_'+Math.random().toString(36).substr(2,6),name,desc,qty,buy,sell});
+  }
+  saveState(); render(); document.getElementById('panel').classList.remove('active'); editId=null;
+});
+
+// ขายสินค้า
+function sellProduct(id){
+  const p=state.products.find(x=>x.id===id); if(!p || p.qty<=0){alert('สินค้าหมด'); return;}
+  let price=prompt('ราคาขายจริง',p.sell); if(price===null) return; price=Number(price);
+  let date=prompt('วันที่ขาย YYYY-MM-DD',new Date().toISOString().slice(0,10)); if(!date) date=new Date().toISOString().slice(0,10);
+  p.qty-=1; state.sales.push({id:p.id,name:p.name,buy:p.buy,sell:price,date}); saveState(); render();
+}
+
+// แก้ไข / ลบสินค้า
+function editProduct(id){ editId=id; const p=state.products.find(x=>x.id===id);
+document.getElementById('inputName').value=p.name; document.getElementById('inputDesc').value=p.desc;
+document.getElementById('inputQty').value=p.qty; document.getElementById('inputBuy').value=p.buy;
+document.getElementById('inputSell').value=p.sell; document.getElementById('panel').classList.add('active'); }
+
+// ลบสินค้า
+function deleteProduct(id){ 
+  if(confirm('ลบสินค้านี้?')){ 
+    state.products = state.products.filter(x=>x.id!==id); 
+    state.sales = state.sales.filter(s=>s.id!==id); 
+    saveState(); render(); 
+  } 
+}
+
+// ประวัติขาย
+function showHistory(id){
+  const panel=document.getElementById('historyPanel'); 
+  const tbody=document.getElementById('historyTable'); 
+  tbody.innerHTML='';
+  const p=state.products.find(x=>x.id===id); 
+  if(!p) return; 
+  document.getElementById('histProdName').textContent=p.name;
+  const filtered=state.sales.filter(s=>s.id===id);
+  filtered.forEach((s,i)=>{
+    const tr=document.createElement('tr'); 
+    tr.innerHTML=`<td>${s.buy}</td><td>${s.sell}</td><td>${s.date}</td>
+      <td>
+        <button class="btn ghost" onclick="editSale('${id}',${i})">แก้ไข</button>
+        <button class="btn danger" onclick="deleteSale('${id}',${i})">ลบ</button>
+      </td>`; 
+    tbody.appendChild(tr);
+  }); 
+  panel.classList.add('active');
+}
+document.getElementById('histClose').addEventListener('click',()=>{document.getElementById('historyPanel').classList.remove('active');});
+
+// แก้ไขรายการขาย
+function editSale(prodId,index){
+  const salesOfProd=state.sales.filter(s=>s.id===prodId);
+  const sale=salesOfProd[index];
+  if(!sale) return;
+  let newPrice=prompt('ราคาขาย',sale.sell);
+  if(newPrice===null) return; newPrice=Number(newPrice);
+  let newDate=prompt('วันที่ขาย YYYY-MM-DD',sale.date);
+  if(!newDate) newDate=new Date().toISOString().slice(0,10);
+  const globalIndex=state.sales.findIndex(s=>s===sale);
+  state.sales[globalIndex].sell=newPrice;
+  state.sales[globalIndex].date=newDate;
+  saveState(); showHistory(prodId); render();
+}
+
+// ลบรายการขาย
+function deleteSale(prodId,index){
+  if(!confirm('ลบรายการขายนี้?')) return;
+  const salesOfProd=state.sales.filter(s=>s.id===prodId);
+  const sale=salesOfProd[index];
+  const globalIndex=state.sales.findIndex(s=>s===sale);
+  const p=state.products.find(x=>x.id===prodId);
+  if(p) p.qty+=1; // คืนสินค้าคงเหลือ
+  state.sales.splice(globalIndex,1);
+  saveState(); showHistory(prodId); render();
+}
+
+// สรุปยอดรายเดือน
+function renderMonth(month){
+  currentMonth=month;
+  document.getElementById('monthLabel').textContent=month;
+  document.getElementById('monthSelect').value=month;
+  const tbody=document.getElementById('monthTable'); tbody.innerHTML='';
+  const filtered=state.sales.filter(s=>s.date.startsWith(month));
+  filtered.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  let sumIncome=0,sumCost=0;
+  filtered.forEach(s=>{
+    sumIncome+=s.sell; sumCost+=s.buy;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${s.name}</td><td>${s.buy}</td><td>${s.sell}</td><td>${s.date}</td>`;
+    tbody.appendChild(tr);
+  });
+  let pendingCost=0;
+  state.products.forEach(p=>pendingCost+=p.qty*p.buy);
+  document.getElementById('sumIncome').textContent=sumIncome;
+  document.getElementById('sumCost').textContent=sumCost;
+  document.getElementById('sumProfit').textContent=sumIncome-sumCost;
+  document.getElementById('pendingCost').textContent=pendingCost;
+}
+
+// ปุ่มเลื่อนเดือน
+document.getElementById('monthPrev').addEventListener('click',()=>{
+  const d=new Date(currentMonth+'-01'); d.setMonth(d.getMonth()-1);
+  renderMonth(d.toISOString().slice(0,7));
+});
+document.getElementById('monthNext').addEventListener('click',()=>{
+  const d=new Date(currentMonth+'-01'); d.setMonth(d.getMonth()+1);
+  renderMonth(d.toISOString().slice(0,7));
+});
+document.getElementById('monthBack').addEventListener('click',()=>{
+  document.getElementById('monthView').classList.add('hidden');
+  document.getElementById('mainView').classList.remove('hidden');
+});
+document.getElementById('monthSelect').addEventListener('change',(e)=>{
+  renderMonth(e.target.value);
+});
+
+// เปิดสรุปยอดรายเดือน
+document.getElementById('btnMonthly').addEventListener('click',()=>{
+  document.getElementById('mainView').classList.add('hidden');
+  document.getElementById('monthView').classList.remove('hidden');
+  renderMonth(currentMonth);
+});
+
+// เมนูลับ: บันทึก / ล้างข้อมูล
+document.getElementById('btnSaveAll').addEventListener('click',()=>{saveState(); alert('บันทึกเรียบร้อย');});
+document.getElementById('btnReset').addEventListener('click',()=>{
+  if(confirm('ล้างข้อมูลทั้งหมด?')){state={products:[],sales:[]}; saveState(); render();}
+});
+
+// เริ่มต้น
+loadState(); render();
+</script>
+</body>
+</html>
